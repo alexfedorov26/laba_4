@@ -1,10 +1,16 @@
 package org.atv.club.model;
 
+import lombok.Getter;
+import lombok.Setter;
+import lombok.ToString;
 import org.atv.club.exception.GearExpiredException;
+import org.atv.club.exception.PromoCodeExpiredException;
 import org.atv.club.exception.InvalidATVException;
 import java.util.ArrayList;
 import java.util.List;
 
+@Getter
+@ToString
 public abstract class ATV {
     private static final double STANDARD_COEF = 1.0;
     private static final double SPORT_COEF = 1.5;
@@ -15,7 +21,11 @@ public abstract class ATV {
     private final double basePrice;
     private final String tariff;
     private double balance;
+    @Getter(lombok.AccessLevel.NONE)
     private final List<ProtectiveGear> appliedOptions = new ArrayList<>();
+
+    @Setter
+    private PromoCode promoCode;
 
     public ATV(String name, String ownerName, double basePrice, String tariff) {
         if (name == null || name.isBlank() || ownerName == null || ownerName.isBlank()) {
@@ -38,7 +48,15 @@ public abstract class ATV {
         this(name, ownerName, basePrice, "Standard");
     }
 
-    public abstract double calculateFinalPrice() throws GearExpiredException;
+    public abstract double calculateFinalPrice() throws GearExpiredException, PromoCodeExpiredException;
+
+    protected double applyDiscount(double price) throws PromoCodeExpiredException {
+        if (promoCode != null) {
+            promoCode.checkExpiration();
+            price = price * (1 - promoCode.getDiscount() / 100.0);
+        }
+        return Math.round(price * 100) / 100.0;
+    }
 
     public void addGear(ProtectiveGear gear) {
         if (gear == null) {
@@ -66,12 +84,6 @@ public abstract class ATV {
         }
         return STANDARD_COEF;
     }
-
-    public String getName() { return name; }
-    public String getOwnerName() { return ownerName; }
-    public double getBasePrice() { return basePrice; }
-    public String getTariff() { return tariff; }
-    public double getBalance() { return balance; }
 
     public void setBalance(double balance) {
         if (!Double.isFinite(balance) || balance < 0) {

@@ -1,8 +1,13 @@
 package org.atv.club.model;
 
+import lombok.Getter;
+import lombok.ToString;
 import org.atv.club.exception.GearExpiredException;
+import org.atv.club.exception.PromoCodeExpiredException;
 import org.atv.club.exception.InvalidATVException;
 
+@Getter
+@ToString(callSuper = true)
 public class CorporateATV extends ATV {
     private final int activeLicensesCount;
 
@@ -16,10 +21,10 @@ public class CorporateATV extends ATV {
     }
 
     @Override
-    public double calculateFinalPrice() throws GearExpiredException {
+    public double calculateFinalPrice() throws GearExpiredException, PromoCodeExpiredException {
         // Список экипировки у компании всегда пуст, поэтому доплата равна нулю.
-        return getBasePrice() * getTariffCoefficient() * activeLicensesCount
-                + calculateGearPrice();
+        return applyDiscount(getBasePrice() * getTariffCoefficient() * activeLicensesCount
+                + calculateGearPrice());
     }
 
     @Override
@@ -30,5 +35,4 @@ public class CorporateATV extends ATV {
         throw new IllegalArgumentException("Корпоративным клиентам экипировка не выдаётся");
     }
 
-    public int getActiveLicensesCount() { return activeLicensesCount; }
 }

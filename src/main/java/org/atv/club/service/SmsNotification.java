@@ -1,5 +1,8 @@
 package org.atv.club.service;
 
+import lombok.extern.java.Log;
+
+@Log
 public class SmsNotification implements NotificationService {
     @Override
     public void validateRecipient(String recipient) {
@@ -11,6 +14,6 @@ public class SmsNotification implements NotificationService {
     @Override
     public void sendNotification(String message, String recipient) {
         validateRecipient(recipient);
-        System.out.println("[SMS] " + recipient + ": " + message);
+        log.info("[SMS] " + recipient + ": " + message);
     }
 }

@@ -1,9 +1,13 @@
 package org.atv.club.model;
 
+import lombok.Getter;
+import lombok.ToString;
 import org.atv.club.exception.GearExpiredException;
 import org.atv.club.exception.InvalidGearException;
 import java.time.LocalDate;
 
+@Getter
+@ToString
 public class ProtectiveGear {
     private final String name;
     private double price;
@@ -33,10 +37,6 @@ public class ProtectiveGear {
             throw new GearExpiredException("Истёк срок допуска экипировки: " + name);
         }
     }
-
-    public String getName() { return name; }
-    public double getPrice() { return price; }
-    public int getHours() { return hours; }
 
     public void setPrice(double price) {
         if (!Double.isFinite(price) || price < 0) {

@@ -1,124 +1,83 @@
 package org.atv.club;
 
+import net.datafaker.Faker;
 import org.atv.club.billing.ATVClub;
 import org.atv.club.exception.*;
 import org.atv.club.model.*;
 import org.atv.club.service.EmailNotification;
-import org.atv.club.service.SmsNotification;
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Locale;
+import java.util.Random;
 
 public class Main {
+    public static void generateClients(ATVClub club, int count) throws DuplicateATVException {
+        Faker faker = new Faker(Locale.ENGLISH);
+        Random random = new Random();
+        String[] tariffs = {"Standard", "Sport", "Monster-Track"};
+        String[] models = {"Polaris Sportsman", "Yamaha Grizzly", "Can-Am Outlander"};
+
+        for (int i = 0; i < count; i++) {
+            String owner = faker.name().fullName();
+            String email = faker.internet().emailAddress();
+            while (club.hasRental(email)) {
+                email = faker.internet().emailAddress();
+            }
+            String model = models[random.nextInt(models.length)];
+            String tariff = tariffs[random.nextInt(tariffs.length)];
+            double price = 2000 + random.nextInt(5001);
+            ATV atv;
+
+            if (random.nextInt(4) == 0) {
+                atv = new CorporateATV(model, owner, price, tariff, 1 + random.nextInt(5));
+            } else {
+                // Builder вызывает обычный конструктор с проверками.
+                atv = PersonalATV.builder()
+                        .name(model)
+                        .ownerName(owner)
+                        .basePrice(price)
+                        .tariff(tariff)
+                        .build();
+                int hours = 1 + random.nextInt(3);
+                atv.addGear(new ProtectiveGear("Шлем", 200, hours));
+                if (random.nextBoolean()) {
+                    atv.addGear(new ProtectiveGear("Защита", 100, hours));
+                }
+                if (random.nextBoolean()) {
+                    atv.addGear(new ProtectiveGear("Перчатки", 150, hours));
+                }
+            }
+            if (random.nextBoolean()) {
+                atv.setPromoCode(new PromoCode("SALE10", 10, LocalDate.now().plusDays(30)));
+            }
+            atv.setBalance(100000);
+            club.registerRental(email, atv);
+        }
+    }
+
     public static void main(String[] args) {
         ATVClub club = new ATVClub(new EmailNotification());
-        ATV personal = new PersonalATV("Polaris Sportsman", "Иван", 3500, "Sport");
-        personal.setBalance(10000);
-        personal.addGear(new ProtectiveGear("Шлем", 200, 2));
-        personal.addGear(new ProtectiveGear("Защита", 100, 2));
-
-        ATV second = new PersonalATV("Yamaha Grizzly", "Пётр", 3000);
-        second.setBalance(5000);
-        second.addGear(new ProtectiveGear("Шлем", 200));
-        second.addGear(new ProtectiveGear("Перчатки", 100));
-
-        ATV corporate = new CorporateATV("Can-Am Outlander", "Компания", 4000, "Monster-Track", 5);
-        corporate.setBalance(50000);
-
-        System.out.println("1. Успешная регистрация и оплата");
         try {
-            club.registerRental("ivan@mail.ru", personal);
-            club.registerRental("petr@mail.ru", second);
-            club.registerRental("company@mail.ru", corporate);
-            club.processPaymentByEmail("ivan@mail.ru");
-            club.processPaymentByEmail("petr@mail.ru");
-            club.processPaymentByEmail("company@mail.ru");
-        } catch (DuplicateATVException | ATVNotFoundException | GearExpiredException | InsufficientFundsException e) {
-            System.out.println("Ошибка: " + e.getMessage());
-        }
+            generateClients(club, 50);
+            System.out.println("Зарегистрировано клиентов: " + club.getRentalCount());
 
-        System.out.println("\n2. Несуществующая аренда");
-        try {
-            club.processPaymentByEmail("fake@mail.com");
-        } catch (ATVNotFoundException | GearExpiredException | InsufficientFundsException e) {
+            double minPrice = 10000;
+            List<ATV> vipClients = club.findVipClients(minPrice);
+            System.out.println("\nVIP-клиенты (чек больше " + minPrice + " руб.): " + vipClients.size());
+            for (ATV atv : vipClients) {
+                System.out.printf("%s — %s — %.2f руб.%n",
+                        atv.getOwnerName(), atv.getTariff(), atv.calculateFinalPrice());
+            }
+            System.out.printf("%nПотенциальная выручка по всей базе: %.2f руб.%n",
+                    club.calculateTotalRevenue());
+            System.out.println("Standard: " + club.countByTariff("Standard"));
+            System.out.println("Sport: " + club.countByTariff("Sport"));
+            System.out.println("Monster-Track: " + club.countByTariff("Monster-Track"));
+        } catch (DuplicateATVException | GearExpiredException | PromoCodeExpiredException
+                 | IllegalStateException e) {
             System.out.println("Ошибка: " + e.getMessage());
         } finally {
-            System.out.println("Попытка оплаты завершена");
+            System.out.println("\nРабота программы завершена.");
         }
-
-        System.out.println("\n3. Отрицательная цена");
-        try {
-            new PersonalATV("Honda Rancher", "Олег", -500);
-        } catch (InvalidATVException e) {
-            System.out.println("Ошибка: " + e.getMessage());
-        }
-
-        System.out.println("\n4. Повторная регистрация");
-        try {
-            club.registerRental("ivan@mail.ru", second);
-        } catch (DuplicateATVException e) {
-            System.out.println("Ошибка: " + e.getMessage());
-        }
-
-        System.out.println("\n5. Просроченная экипировка");
-        ATV expired = new PersonalATV("Honda Rancher", "Олег", 2000);
-        expired.setBalance(5000);
-        expired.addGear(new ProtectiveGear("Старый шлем", 200, 1, LocalDate.now().minusDays(1)));
-        try {
-            club.registerRental("oleg@mail.ru", expired);
-            club.processPaymentByEmail("oleg@mail.ru");
-        } catch (DuplicateATVException | ATVNotFoundException | GearExpiredException | InsufficientFundsException e) {
-            System.out.println("Ошибка: " + e.getMessage());
-        }
-
-        System.out.println("\n6. Недостаточно средств");
-        // После первой оплаты у Петра осталось 1700 руб., а аренда стоит 3300 руб.
-        try {
-            club.processPaymentByEmail("petr@mail.ru");
-        } catch (ATVNotFoundException | GearExpiredException | InsufficientFundsException e) {
-            System.out.println("Ошибка: " + e.getMessage());
-        }
-
-        System.out.println("\n7. Некорректная экипировка");
-        try {
-            new ProtectiveGear("Шлем", -200);
-        } catch (InvalidGearException e) {
-            System.out.println("Ошибка: " + e.getMessage());
-        }
-
-        System.out.println("\n8. Некорректный email");
-        try {
-            club.registerRental("wrong-email", personal);
-        } catch (InvalidEmailException | DuplicateATVException e) {
-            System.out.println("Ошибка: " + e.getMessage());
-        }
-
-        System.out.println("\n9. Экипировка null");
-        try {
-            personal.addGear(null);
-        } catch (IllegalArgumentException e) {
-            System.out.println("Ошибка: " + e.getMessage());
-        }
-
-        System.out.println("\n10. Экипировка для компании");
-        try {
-            corporate.addGear(new ProtectiveGear("Шлем", 200));
-        } catch (IllegalArgumentException e) {
-            System.out.println("Ошибка: " + e.getMessage());
-        }
-
-        System.out.println("\n11. Уведомление по SMS");
-        ATVClub smsClub = new ATVClub(new SmsNotification());
-        ATV smsRental = new PersonalATV("Stels Guepard", "Анна", 2000);
-        smsRental.setBalance(3000);
-        smsRental.addGear(new ProtectiveGear("Шлем", 200));
-        smsRental.addGear(new ProtectiveGear("Защита", 100));
-        try {
-            smsClub.registerRental("anna@mail.ru", smsRental);
-            smsClub.processPaymentByEmail("anna@mail.ru", "+79161234567");
-        } catch (DuplicateATVException | ATVNotFoundException | GearExpiredException | InsufficientFundsException e) {
-            System.out.println("Ошибка: " + e.getMessage());
-        }
-
-        ATVClub.printGlobalStats();
-        System.out.println("Программа завершилась без аварий.");
     }
 }

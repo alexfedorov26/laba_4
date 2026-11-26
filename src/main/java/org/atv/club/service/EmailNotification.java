@@ -1,7 +1,10 @@
 package org.atv.club.service;
 
+import lombok.extern.java.Log;
+
 import org.atv.club.exception.InvalidEmailException;
 
+@Log
 public class EmailNotification implements NotificationService {
     public static void validateEmail(String email) {
         if (email == null || !email.matches("[^\\s@]+@[^\\s@.]+(\\.[^\\s@.]+)+")) {
@@ -17,6 +20,6 @@ public class EmailNotification implements NotificationService {
     @Override
     public void sendNotification(String message, String recipient) {
         validateRecipient(recipient);
-        System.out.println("[EMAIL] " + recipient + ": " + message);
+        log.info("[EMAIL] " + recipient + ": " + message);
     }
 }
