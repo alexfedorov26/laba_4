@@ -21,6 +21,12 @@ public abstract class ATV {
     private final double basePrice;
     private final String tariff;
     private double balance;
+    @Setter
+    private String email;
+    @Setter
+    private String phone = "";
+    @Setter
+    private boolean paid;
     @Getter(lombok.AccessLevel.NONE)
     private final List<ProtectiveGear> appliedOptions = new ArrayList<>();
 
@@ -56,6 +62,10 @@ public abstract class ATV {
             price = price * (1 - promoCode.getDiscount() / 100.0);
         }
         return Math.round(price * 100) / 100.0;
+    }
+
+    public List<ProtectiveGear> getAppliedOptions() {
+        return List.copyOf(appliedOptions);
     }
 
     public void addGear(ProtectiveGear gear) {

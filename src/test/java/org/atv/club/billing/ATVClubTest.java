@@ -10,6 +10,11 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ATVClubTest {
+    private void register(ATVClub club, String email, ATV atv) throws Exception {
+        atv.setPhone("+79990000000");
+        club.registerRental(email, atv);
+    }
+
     @Test
     void calculatesPriceWithGearAndPromo() throws Exception {
         // Arrange
@@ -46,21 +51,22 @@ class ATVClubTest {
         ATV cheap = new PersonalATV("Polaris", "Иван", 3000);
         ATV boundary = new PersonalATV("Polaris", "Анна", 5000);
         ATV expensive = new PersonalATV("Yamaha", "Пётр", 6000);
-        club.registerRental("ivan@example.com", cheap);
-        club.registerRental("anna@example.com", boundary);
-        club.registerRental("petr@example.com", expensive);
+        register(club, "ivan@example.com", cheap);
+        register(club, "anna@example.com", boundary);
+        register(club, "petr@example.com", expensive);
         // Act
         List<ATV> vip = club.findVipClients(5000);
         // Assert
-        assertEquals(List.of(expensive), vip);
+        assertEquals(1, vip.size());
+        assertEquals("petr@example.com", vip.get(0).getEmail());
     }
 
     @Test
     void calculatesTotalRevenue() throws Exception {
         // Arrange
         ATVClub club = new ATVClub(new EmailNotification());
-        club.registerRental("a@example.com", new PersonalATV("Polaris", "Иван", 3000));
-        club.registerRental("b@example.com", new PersonalATV("Yamaha", "Анна", 4000, "Sport"));
+        register(club, "a@example.com", new PersonalATV("Polaris", "Иван", 3000));
+        register(club, "b@example.com", new PersonalATV("Yamaha", "Анна", 4000, "Sport"));
         // Act
         double revenue = club.calculateTotalRevenue();
         // Assert
@@ -71,9 +77,9 @@ class ATVClubTest {
     void countsTariff() throws Exception {
         // Arrange
         ATVClub club = new ATVClub(new EmailNotification());
-        club.registerRental("a@example.com", new PersonalATV("Polaris", "Иван", 3000, "Sport"));
-        club.registerRental("b@example.com", new PersonalATV("Yamaha", "Анна", 4000));
-        club.registerRental("c@example.com", new CorporateATV("Can-Am", "Компания", 5000, "Sport", 2));
+        register(club, "a@example.com", new PersonalATV("Polaris", "Иван", 3000, "Sport"));
+        register(club, "b@example.com", new PersonalATV("Yamaha", "Анна", 4000));
+        register(club, "c@example.com", new CorporateATV("Can-Am", "Компания", 5000, "Sport", 2));
         // Act
         long count = club.countByTariff("Sport");
         // Assert
@@ -85,9 +91,9 @@ class ATVClubTest {
         // Arrange
         ATVClub club = new ATVClub(new EmailNotification());
         ATV atv = new PersonalATV("Polaris", "Иван", 3000);
-        club.registerRental("a@example.com", atv);
+        register(club, "a@example.com", atv);
         // Act + Assert
-        assertThrows(DuplicateATVException.class, () -> club.registerRental("a@example.com", atv));
+        assertThrows(DuplicateATVException.class, () -> register(club, "a@example.com", atv));
         assertEquals(1, club.getRentalCount());
     }
 
@@ -115,10 +121,10 @@ class ATVClubTest {
         ATVClub club = new ATVClub(new EmailNotification());
         ATV atv = new PersonalATV("Polaris", "Иван", 3000);
         atv.setBalance(1000);
-        club.registerRental("a@example.com", atv);
+        register(club, "a@example.com", atv);
         // Act + Assert
         assertThrows(InsufficientFundsException.class, () -> club.processPaymentByEmail("a@example.com"));
-        assertEquals(1000, atv.getBalance(), 0.01);
+        assertEquals(1000, club.findRental("a@example.com").getBalance(), 0.01);
     }
 
     @Test
@@ -127,11 +133,12 @@ class ATVClubTest {
         ATVClub club = new ATVClub(new EmailNotification());
         ATV atv = new PersonalATV("Polaris", "Иван", 3000);
         atv.setBalance(5000);
-        club.registerRental("a@example.com", atv);
+        register(club, "a@example.com", atv);
         // Act
         club.processPaymentByEmail("a@example.com");
         // Assert
-        assertEquals(2000, atv.getBalance(), 0.01);
+        assertEquals(2000, club.findRental("a@example.com").getBalance(), 0.01);
+        assertTrue(club.findRental("a@example.com").isPaid());
     }
 
     @Test
@@ -161,7 +168,7 @@ class ATVClubTest {
         ATVClub club = new ATVClub(new EmailNotification());
         ATV atv = new PersonalATV("Polaris", "Иван", 3000);
         // Act + Assert
-        assertThrows(InvalidEmailException.class, () -> club.registerRental("bad-email", atv));
+        assertThrows(InvalidEmailException.class, () -> register(club, "bad-email", atv));
     }
 
     @Test
